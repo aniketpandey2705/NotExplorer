@@ -1,11 +1,11 @@
 [package]
-name = "projectexplorer"
+name = "notexplorer"
 version = "0.1.0"
 description = "High-performance Windows desktop file explorer"
 edition = "2021"
 
 [lib]
-name = "projectexplorer_lib"
+name = "notexplorer_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

@@ -52,7 +52,7 @@ export function Sidebar({ places, drives, currentPath, onNavigate }: SidebarProp
       <div className="mb-4 flex items-center gap-2 px-2">
         <div className="h-2.5 w-2.5 rounded-[3px] bg-gradient-to-br from-[#5ac8fa] to-[#0a84ff] shadow-sm" />
         <span className="text-[12px] font-semibold tracking-tight text-white/85">
-          Explorer
+          NotExplorer
         </span>
       </div>
 

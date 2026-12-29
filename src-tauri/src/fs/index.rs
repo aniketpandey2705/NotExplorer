@@ -350,7 +350,7 @@ impl NtfsIndex {
             if saw_permission_error {
                 guard.state = IndexStateKind::RequiresAdmin;
                 guard.message =
-                    "Run ProjectExplorer as Administrator for instant NTFS MFT search. Using fallback disk scan."
+                    "Run NotExplorer as Administrator for instant NTFS MFT search. Using fallback disk scan."
                         .to_string();
             } else {
                 guard.state = IndexStateKind::Unavailable;
@@ -843,7 +843,7 @@ fn snapshot_path() -> Option<PathBuf> {
     let base = std::env::var_os("LOCALAPPDATA")
         .or_else(|| std::env::var_os("APPDATA"))
         .map(PathBuf::from)?;
-    Some(base.join("ProjectExplorer").join("ntfs-index-v1.bin"))
+    Some(base.join("NotExplorer").join("ntfs-index-v1.bin"))
 }
 
 fn save_snapshot(drives: &[DriveIndex]) -> std::io::Result<()> {

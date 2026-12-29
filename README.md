@@ -1,4 +1,4 @@
-# ProjectExplorer
+# NotExplorer
 
 A fast, minimal Windows desktop file explorer built with **Tauri 2**, **Rust**, **React**, **TypeScript**, and **Tailwind CSS**.
 
@@ -7,7 +7,7 @@ A fast, minimal Windows desktop file explorer built with **Tauri 2**, **Rust**, 
 - **Fast Directory Navigation:** Non-recursive async `std::fs::read_dir` enumeration via Rust commands, keeping filesystem I/O out of the React frontend.
 - **Global Instant Search (NTFS MFT + USN Journal):**
   - Reads the NTFS Master File Table (`$MFT`) into a compact in-memory index using `usn-journal-rs` and stays updated in real time via the Windows USN Change Journal.
-  - Saves a compact binary snapshot (`%LOCALAPPDATA%\ProjectExplorer\ntfs-index-v1.bin`) and replays only USN deltas on subsequent launches.
+  - Saves a compact binary snapshot (`%LOCALAPPDATA%\NotExplorer\ntfs-index-v1.bin`) and replays only USN deltas on subsequent launches.
   - Automatically falls back to a cancellable live disk scan when running without Administrator privileges.
   - Supports structured filters (`type:pdf`, `type:folder`, `size:>100MB`, `modified:2025`, `modified:today`, `drive:C:`), deterministic relevance ranking, autocomplete suggestions, pagination, and stale-entry filtering.
 - **Core File Operations:**
@@ -44,27 +44,27 @@ src-tauri/src/
 
 ## Keyboard Shortcuts
 
-| Shortcut | Action |
-| --- | --- |
-| `↑` / `↓` (`+ Shift`) | Move selection / extend range |
-| `Enter` / Double-click | Open folder or launch file natively |
-| `Backspace` | Go to enclosing folder |
-| `Ctrl+F` | Focus global search |
-| `Ctrl+A` | Select all |
-| `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / Cut / Paste |
-| `Ctrl+Shift+N` | New Folder |
-| `Ctrl+Alt+N` | New File |
-| `Ctrl+I` | Toggle Preview & Details Inspector |
-| `F2` | Rename |
-| `Delete` | Move to Recycle Bin |
-| `F5` | Refresh |
-| `Esc` | Close menu / clear selection or search |
+| Shortcut                       | Action                                 |
+| ------------------------------ | -------------------------------------- |
+| `↑` / `↓` (`+ Shift`)          | Move selection / extend range          |
+| `Enter` / Double-click         | Open folder or launch file natively    |
+| `Backspace`                    | Go to enclosing folder                 |
+| `Ctrl+F`                       | Focus global search                    |
+| `Ctrl+A`                       | Select all                             |
+| `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / Cut / Paste                     |
+| `Ctrl+Shift+N`                 | New Folder                             |
+| `Ctrl+Alt+N`                   | New File                               |
+| `Ctrl+I`                       | Toggle Preview & Details Inspector     |
+| `F2`                           | Rename                                 |
+| `Delete`                       | Move to Recycle Bin                    |
+| `F5`                           | Refresh                                |
+| `Esc`                          | Close menu / clear selection or search |
 
 ## Prerequisites (Windows)
 
 - **Node.js** (v20+ recommended)
 - **Rust** (`rustup` / `cargo`)
-- **Visual Studio 2022 Build Tools** (*Desktop development with C++* workload)
+- **Visual Studio 2022 Build Tools** (_Desktop development with C++_ workload)
 - **Microsoft Edge WebView2 Runtime** (preinstalled on Windows 11 / updated Windows 10)
 
 ## Getting Started
@@ -80,7 +80,7 @@ npm run tauri dev
 npm run tauri build
 ```
 
-> **Tip for instant NTFS search:** Launch your terminal (or the built `projectexplorer.exe`) **as Administrator** so it can read the NTFS `$MFT` and subscribe to the USN Change Journal. Without elevation, the app automatically falls back to live disk search.
+> **Tip for instant NTFS search:** Launch your terminal (or the built `notexplorer.exe`) **as Administrator** so it can read the NTFS `$MFT` and subscribe to the USN Change Journal. Without elevation, the app automatically falls back to live disk search.
 
 ## Verification & Tests
 
@@ -94,5 +94,4 @@ cargo test --release --manifest-path src-tauri/Cargo.toml --lib -- --nocapture
 
 ---
 
-*Built with some help from AI — no files were harmed during development, though several `node_modules` folders were judged silently.*
-
+_Built with some help from AI — no files were harmed during development, though several `node_modules` folders were judged silently._

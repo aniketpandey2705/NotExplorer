@@ -31,5 +31,5 @@ pub fn run() {
             commands::analyze_directory,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running ProjectExplorer");
+        .expect("error while running NotExplorer");
 }
