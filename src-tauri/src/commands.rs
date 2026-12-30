@@ -1,8 +1,9 @@
 use tauri::State;
 
 use crate::fs::{
-    disk, ops, search, service, DirectoryListing, DiskAnalysis, DriveUsage, FsError, IndexStatus,
-    InitialLocations, NtfsIndex, SearchPage, SearchResults, SearchState, SearchSuggestion,
+    disk, ops, search, service, tree, DirectoryListing, DiskAnalysis, DriveUsage, FsError,
+    IndexStatus, InitialLocations, NtfsIndex, SearchPage, SearchResults, SearchState,
+    SearchSuggestion, TreeNodeData,
 };
 
 /// Asynchronously enumerate the contents of a directory on a blocking worker thread
@@ -67,8 +68,14 @@ pub fn cancel_search(state: State<'_, SearchState>) {
 }
 
 /// Return current NTFS MFT + USN Journal index status for the status bar.
+/// Prefers the standalone elevated `notexplorer-index-svc` helper when running.
 #[tauri::command]
 pub fn get_index_status(index: State<'_, NtfsIndex>) -> IndexStatus {
+    if let Some(crate::ipc::IndexResponse::Status(status)) =
+        crate::ipc::try_request(&crate::ipc::IndexRequest::Status)
+    {
+        return status;
+    }
     index.status()
 }
 
@@ -88,6 +95,19 @@ pub async fn search_files_paginated(
     let limit = limit.unwrap_or(200);
 
     tauri::async_runtime::spawn_blocking(move || {
+        // 1. Prefer the standalone elevated read-only helper service if running.
+        if let Some(crate::ipc::IndexResponse::Search(page)) =
+            crate::ipc::try_request(&crate::ipc::IndexRequest::Search {
+                query: query.clone(),
+                root_path: root_path.clone(),
+                offset,
+                limit,
+            })
+        {
+            return Ok(page);
+        }
+
+        // 2. Fallback to in-process NtfsIndex or live BFS disk scan.
         if index.is_ready() {
             Ok(index.search_paginated(
                 &query,
@@ -133,7 +153,17 @@ pub async fn get_search_suggestions(
     let index = index.inner().clone();
     let limit = limit.unwrap_or(8);
 
-    tauri::async_runtime::spawn_blocking(move || Ok(index.suggest(&prefix, limit)))
+    tauri::async_runtime::spawn_blocking(move || {
+        if let Some(crate::ipc::IndexResponse::Suggest(items)) =
+            crate::ipc::try_request(&crate::ipc::IndexRequest::Suggest {
+                prefix: prefix.clone(),
+                limit,
+            })
+        {
+            return Ok(items);
+        }
+        Ok(index.suggest(&prefix, limit))
+    })
         .await
         .map_err(|err| FsError {
             kind: crate::fs::models::FsErrorKind::IoError,
@@ -272,4 +302,73 @@ pub async fn analyze_directory(path: String) -> Result<DiskAnalysis, FsError> {
             message: format!("Disk analysis task failed: {err}"),
             path: String::new(),
         })?
+}
+
+/// Lazily load immediate real children of a folder for the Luminous Filesystem Tree.
+#[tauri::command]
+pub async fn get_tree_children(
+    path: String,
+    max_children: Option<usize>,
+    index: State<'_, NtfsIndex>,
+) -> Result<Vec<TreeNodeData>, FsError> {
+    let index = index.inner().clone();
+    let limit = max_children.unwrap_or(28);
+    tauri::async_runtime::spawn_blocking(move || tree::load_tree_children(&path, limit, &index))
+        .await
+        .map_err(|err| FsError {
+            kind: crate::fs::models::FsErrorKind::IoError,
+            message: format!("Failed to load tree branch: {err}"),
+            path: String::new(),
+        })?
+}
+
+#[tauri::command]
+pub async fn read_text_preview(path: String, max_bytes: Option<usize>) -> Result<String, FsError> {
+    let limit = max_bytes.unwrap_or(32 * 1024);
+    tauri::async_runtime::spawn_blocking(move || ops::read_text_preview(&path, limit))
+        .await
+        .map_err(|err| FsError {
+            kind: crate::fs::models::FsErrorKind::IoError,
+            message: format!("Failed to read text preview: {err}"),
+            path: String::new(),
+        })?
+}
+
+#[tauri::command]
+pub async fn open_in_vscode(path: String) -> Result<(), FsError> {
+    tauri::async_runtime::spawn_blocking(move || ops::open_in_vscode(&path))
+        .await
+        .map_err(|err| FsError {
+            kind: crate::fs::models::FsErrorKind::IoError,
+            message: format!("Failed to launch VS Code: {err}"),
+            path: String::new(),
+        })?
+}
+
+#[tauri::command]
+pub async fn bulk_rename(pairs: Vec<(String, String)>) -> Result<usize, FsError> {
+    tauri::async_runtime::spawn_blocking(move || ops::bulk_rename(&pairs))
+        .await
+        .map_err(|err| FsError {
+            kind: crate::fs::models::FsErrorKind::IoError,
+            message: format!("Bulk rename failed: {err}"),
+            path: String::new(),
+        })?
+}
+
+/// Request a single Windows UAC prompt to register `<current_exe> --index-svc` at logon.
+#[tauri::command]
+pub async fn enable_instant_search() -> Result<(), FsError> {
+    tauri::async_runtime::spawn_blocking(crate::ipc::enable_instant_search)
+        .await
+        .map_err(|err| FsError {
+            kind: crate::fs::models::FsErrorKind::IoError,
+            message: format!("Helper setup failed: {err}"),
+            path: String::new(),
+        })?
+        .map_err(|msg| FsError {
+            kind: crate::fs::models::FsErrorKind::PermissionDenied,
+            message: msg,
+            path: String::new(),
+        })
 }

@@ -1,4 +1,4 @@
-import { type MouseEvent, useMemo, useRef, useState } from "react";
+import { type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import type { ClipboardState, FileEntry, FsError, SortConfig, SortField } from "../types/fs";
 import { formatBytes, formatDate, getEntryTypeLabel, getParentDirectory } from "../utils/format";
 import { FileIcon, FolderIcon, SortArrowIcon } from "./Icons";
@@ -19,6 +19,7 @@ interface FileTableProps {
   onRowContextMenu: (e: MouseEvent, entry: FileEntry) => void;
   onBackgroundContextMenu: (e: MouseEvent) => void;
   onBackgroundClick: () => void;
+  onDragSelect?: (paths: string[]) => void;
   onToggleSort: (field: SortField) => void;
   onRetry: () => void;
 }
@@ -31,6 +32,7 @@ const COLUMNS: { field: SortField; label: string; className: string; align?: "ri
 ];
 
 const OVERSCAN_ROWS = 12;
+const HEADER_HEIGHT = 30;
 
 export function FileTable({
   entries,
@@ -48,6 +50,7 @@ export function FileTable({
   onRowContextMenu,
   onBackgroundContextMenu,
   onBackgroundClick,
+  onDragSelect,
   onToggleSort,
   onRetry,
 }: FileTableProps) {
@@ -55,8 +58,16 @@ export function FileTable({
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(640);
 
-  const rowHeight = isSearchActive ? 44 : 30;
+  // Marquee / rubber-band mouse drag-select state.
+  const dragStartRef = useRef<{ x: number; y: number; contentY: number } | null>(null);
+  const [marquee, setMarquee] = useState<{
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  } | null>(null);
 
+  const rowHeight = isSearchActive ? 44 : 30;
   const cutSet = clipboard?.mode === "cut" ? new Set(clipboard.paths) : null;
 
   const { startIndex, endIndex, topSpacer, bottomSpacer } = useMemo(() => {
@@ -76,6 +87,55 @@ export function FileTable({
   }, [entries.length, rowHeight, scrollTop, viewportHeight]);
 
   const visibleEntries = entries.slice(startIndex, endIndex);
+
+  useEffect(() => {
+    const handleMouseMove = (e: globalThis.MouseEvent) => {
+      const start = dragStartRef.current;
+      const el = scrollRef.current;
+      if (!start || !el) return;
+
+      const rect = el.getBoundingClientRect();
+      const curX = e.clientX - rect.left;
+      const curY = e.clientY - rect.top;
+      const dx = curX - start.x;
+      const dy = curY - start.y;
+
+      if (Math.hypot(dx, dy) < 6) return;
+
+      const left = Math.min(start.x, curX);
+      const top = Math.min(start.y, curY);
+      const width = Math.abs(dx);
+      const height = Math.abs(dy);
+      setMarquee({ left, top, width, height });
+
+      if (onDragSelect) {
+        const curContentY = curY + el.scrollTop - HEADER_HEIGHT;
+        const yMin = Math.min(start.contentY, curContentY);
+        const yMax = Math.max(start.contentY, curContentY);
+        const firstIdx = Math.max(0, Math.floor(yMin / rowHeight));
+        const lastIdx = Math.min(entries.length - 1, Math.floor(yMax / rowHeight));
+        const paths: string[] = [];
+        for (let i = firstIdx; i <= lastIdx; i += 1) {
+          paths.push(entries[i].path);
+        }
+        onDragSelect(paths);
+      }
+    };
+
+    const handleMouseUp = () => {
+      if (dragStartRef.current) {
+        dragStartRef.current = null;
+        setMarquee(null);
+      }
+    };
+
+    window.addEventListener("mousemove", handleMouseMove);
+    window.addEventListener("mouseup", handleMouseUp);
+    return () => {
+      window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("mouseup", handleMouseUp);
+    };
+  }, [entries, onDragSelect, rowHeight]);
 
   if (error) {
     return (
@@ -102,13 +162,26 @@ export function FileTable({
   return (
     <div
       ref={scrollRef}
-      className="flex-1 overflow-auto bg-[#0e0e11]"
+      className="relative flex-1 overflow-auto bg-[#0e0e11]"
       onScroll={(e) => {
         const el = e.currentTarget;
         setScrollTop(el.scrollTop);
         if (el.clientHeight !== viewportHeight) {
           setViewportHeight(el.clientHeight);
         }
+      }}
+      onMouseDown={(e) => {
+        if (e.button !== 0 || !scrollRef.current) return;
+        const target = e.target as HTMLElement;
+        if (target.closest("thead") || target.closest("button")) return;
+        const rect = scrollRef.current.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        dragStartRef.current = {
+          x,
+          y,
+          contentY: y + scrollRef.current.scrollTop - HEADER_HEIGHT,
+        };
       }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onBackgroundClick();
@@ -120,6 +193,19 @@ export function FileTable({
         }
       }}
     >
+      {/* Rubber-band selection box */}
+      {marquee && (
+        <div
+          style={{
+            left: marquee.left,
+            top: marquee.top + scrollTop,
+            width: marquee.width,
+            height: marquee.height,
+          }}
+          className="pointer-events-none absolute z-20 rounded-[2px] border border-[#3b82f6]/85 bg-[#2563eb]/15"
+        />
+      )}
+
       <table className="w-full table-fixed border-collapse text-left text-[13px] select-none">
         <thead className="sticky top-0 z-10 border-b border-white/[0.06] bg-[#0e0e11]/92 backdrop-blur-md">
           <tr>
@@ -196,10 +282,10 @@ export function FileTable({
                       isCut ? "opacity-45" : ""
                     } ${
                       isSelected
-                        ? "bg-[#0a84ff]/28 text-white"
+                        ? "bg-[#2563eb]/24 text-white"
                         : isAlt
-                          ? "bg-white/[0.015] text-[#e5e5ea] hover:bg-white/[0.055]"
-                          : "text-[#e5e5ea] hover:bg-white/[0.055]"
+                          ? "bg-white/[0.015] text-[#e1e6ed] hover:bg-white/[0.045]"
+                          : "text-[#e1e6ed] hover:bg-white/[0.045]"
                     }`}
                   >
                     <td className="truncate px-4">
@@ -207,7 +293,7 @@ export function FileTable({
                         {entry.isDir ? (
                           <FolderIcon
                             className={`h-4 w-4 shrink-0 ${
-                              isSelected ? "text-[#7cc4ff]" : "text-[#4aa3ff]/90"
+                              isSelected ? "text-[#93c5fd]" : "text-[#d9a066]/90"
                             }`}
                           />
                         ) : (

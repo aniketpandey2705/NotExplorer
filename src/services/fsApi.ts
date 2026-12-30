@@ -9,6 +9,7 @@ import type {
   SearchPage,
   SearchResults,
   SearchSuggestion,
+  TreeNodeData,
 } from "../types/fs";
 
 /**
@@ -114,6 +115,32 @@ export async function getDriveUsages(): Promise<DriveUsage[]> {
 
 export async function analyzeDirectory(path: string): Promise<DiskAnalysis> {
   return invoke<DiskAnalysis>("analyze_directory", { path });
+}
+
+export async function getTreeChildren(
+  path: string,
+  maxChildren = 28,
+): Promise<TreeNodeData[]> {
+  return invoke<TreeNodeData[]>("get_tree_children", { path, maxChildren });
+}
+
+export async function readTextPreview(
+  path: string,
+  maxBytes = 32 * 1024,
+): Promise<string> {
+  return invoke<string>("read_text_preview", { path, maxBytes });
+}
+
+export async function openInVsCode(path: string): Promise<void> {
+  return invoke<void>("open_in_vscode", { path });
+}
+
+export async function bulkRename(pairs: [string, string][]): Promise<number> {
+  return invoke<number>("bulk_rename", { pairs });
+}
+
+export async function enableInstantSearch(): Promise<void> {
+  return invoke<void>("enable_instant_search");
 }
 
 export function normalizeFsError(err: unknown, fallbackPath = ""): FsError {

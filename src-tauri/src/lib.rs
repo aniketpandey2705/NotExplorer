@@ -1,5 +1,6 @@
 mod commands;
-mod fs;
+pub mod fs;
+pub mod ipc;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -29,6 +30,11 @@ pub fn run() {
             commands::read_image_preview,
             commands::get_drive_usages,
             commands::analyze_directory,
+            commands::get_tree_children,
+            commands::read_text_preview,
+            commands::open_in_vscode,
+            commands::bulk_rename,
+            commands::enable_instant_search,
         ])
         .run(tauri::generate_context!())
         .expect("error while running NotExplorer");

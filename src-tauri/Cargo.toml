@@ -8,6 +8,14 @@ edition = "2021"
 name = "notexplorer_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[[bin]]
+name = "notexplorer"
+path = "src/main.rs"
+
+[[bin]]
+name = "notexplorer-index-svc"
+path = "src/bin/index_svc.rs"
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

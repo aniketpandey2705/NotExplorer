@@ -59,7 +59,7 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
       ref={menuRef}
       style={{ left: pos.left, top: pos.top }}
       role="menu"
-      className="fixed z-50 min-w-52 rounded-xl border border-white/[0.1] bg-[#1c1c1f]/95 p-1.5 shadow-[0_18px_48px_rgba(0,0,0,0.65)] backdrop-blur-xl select-none"
+      className="fixed z-50 min-w-52 rounded-md border border-white/[0.12] bg-[#161a22]/95 p-1 shadow-[0_18px_48px_rgba(0,0,0,0.7)] backdrop-blur-xl select-none"
       onContextMenu={(e) => e.preventDefault()}
     >
       {items.map((item) => (
@@ -79,7 +79,7 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
                 ? "cursor-not-allowed text-[#545458]"
                 : item.danger
                   ? "text-[#ff453a] hover:bg-[#ff453a]/15 hover:text-[#ff6961]"
-                  : "text-[#e5e5ea] hover:bg-[#0a84ff] hover:text-white"
+                  : "text-[#e5e5ea] hover:bg-[#2563eb] hover:text-white"
             }`}
           >
             <span>{item.label}</span>

@@ -10,9 +10,13 @@ interface StatusBarProps {
   searchPage: SearchPage | null;
   indexStatus: IndexStatus | null;
   notice: { kind: "info" | "error"; text: string } | null;
+  onEnableInstantSearch?: () => void;
 }
 
-function renderIndexIndicator(indexStatus: IndexStatus | null) {
+function renderIndexIndicator(
+  indexStatus: IndexStatus | null,
+  onEnableInstantSearch?: () => void,
+) {
   if (!indexStatus || indexStatus.state === "idle") return null;
 
   switch (indexStatus.state) {
@@ -38,13 +42,15 @@ function renderIndexIndicator(indexStatus: IndexStatus | null) {
       );
     case "requiresAdmin":
       return (
-        <span
-          className="inline-flex items-center gap-1.5 text-[#ffd60a]/85"
-          title={indexStatus.message}
+        <button
+          type="button"
+          onClick={onEnableInstantSearch}
+          className="inline-flex items-center gap-1.5 rounded px-1.5 py-0.5 text-[#ffd60a]/90 transition-colors hover:bg-white/[0.08] hover:text-white"
+          title="Click to enable instant $MFT search (one-time UAC prompt)"
         >
           <span className="h-1.5 w-1.5 rounded-full bg-[#ffd60a]" />
-          Run as Admin
-        </span>
+          Enable Instant Search
+        </button>
       );
     case "unavailable":
       return null;
@@ -60,6 +66,7 @@ export function StatusBar({
   searchPage,
   indexStatus,
   notice,
+  onEnableInstantSearch,
 }: StatusBarProps) {
   let fileBytes = 0;
   for (const entry of entries) {
@@ -104,7 +111,7 @@ export function StatusBar({
       </div>
 
       <div className="flex shrink-0 items-center gap-3">
-        {renderIndexIndicator(indexStatus)}
+        {renderIndexIndicator(indexStatus, onEnableInstantSearch)}
         {isLoading && (
           <span className="text-[#4aa3ff]">{isSearchActive ? "Searching…" : "Loading…"}</span>
         )}

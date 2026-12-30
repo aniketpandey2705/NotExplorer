@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getSearchSuggestions } from "../services/fsApi";
-import type { SearchScope, SearchSuggestion } from "../types/fs";
+import type { SearchScope, SearchSuggestion, ViewMode } from "../types/fs";
 import { buildBreadcrumbs } from "../utils/format";
 import {
   ArrowLeftIcon,
@@ -27,6 +27,8 @@ interface BreadcrumbBarProps {
   isLoading: boolean;
   isSearchActive: boolean;
   showDetails: boolean;
+  viewMode: ViewMode;
+  onViewModeChange: (mode: ViewMode) => void;
   searchQuery: string;
   searchScope: SearchScope;
   onSearchQueryChange: (query: string) => void;
@@ -52,6 +54,8 @@ export function BreadcrumbBar({
   isLoading,
   isSearchActive,
   showDetails,
+  viewMode,
+  onViewModeChange,
   searchQuery,
   searchScope,
   onSearchQueryChange,
@@ -132,7 +136,7 @@ export function BreadcrumbBar({
     "flex h-7 w-7 items-center justify-center rounded-md text-[#a1a1a6] transition-colors hover:bg-white/[0.08] hover:text-white disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-[#a1a1a6]";
 
   return (
-    <header className="relative z-30 flex h-[50px] shrink-0 items-center justify-between gap-3 border-b border-white/[0.07] bg-[#161619]/95 px-3 backdrop-blur-md">
+    <header className="relative z-30 flex h-[50px] shrink-0 items-center justify-between gap-3 border-b border-white/[0.06] bg-[#13171d]/95 px-3 backdrop-blur-md">
       {/* Left: Nav + quiet breadcrumb trail */}
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <div className="flex shrink-0 items-center gap-0.5">
@@ -215,7 +219,7 @@ export function BreadcrumbBar({
       {/* Right: Unified search + crisp icon actions */}
       <div className="flex shrink-0 items-center gap-2">
         <div className="relative w-64">
-          <div className="flex h-7 items-center gap-1.5 rounded-lg bg-white/[0.06] px-2.5 ring-1 ring-inset ring-white/[0.07] transition-all focus-within:bg-white/[0.09] focus-within:ring-[#0a84ff]/80">
+          <div className="flex h-7 items-center gap-1.5 rounded bg-white/[0.05] px-2.5 ring-1 ring-inset ring-white/[0.08] transition-all focus-within:bg-white/[0.08] focus-within:ring-[#3b82f6]/80">
             <SearchIcon className="h-3.5 w-3.5 shrink-0 text-[#8e8e93]" />
             <input
               ref={searchInputRef}
@@ -259,7 +263,7 @@ export function BreadcrumbBar({
               }
               className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
                 searchScope === "all"
-                  ? "bg-[#0a84ff]/20 text-[#5ac8fa]"
+                  ? "bg-[#2563eb]/25 text-[#93c5fd]"
                   : "text-[#8e8e93] hover:bg-white/[0.08] hover:text-white"
               }`}
             >
@@ -302,6 +306,33 @@ export function BreadcrumbBar({
               ))}
             </div>
           )}
+        </div>
+
+        <div className="h-4 w-px bg-white/[0.08]" />
+
+        <div className="flex h-7 items-center rounded bg-white/[0.05] p-0.5 ring-1 ring-inset ring-white/[0.06]">
+          {(
+            [
+              { id: "list", label: "List", title: "List view" },
+              { id: "columns", label: "Columns", title: "Miller Columns view" },
+              { id: "sunburst", label: "Sunburst", title: "Radial disk sunburst view" },
+              { id: "treemap", label: "Treemap", title: "Disk usage treemap view" },
+            ] as const
+          ).map((mode) => (
+            <button
+              key={mode.id}
+              type="button"
+              onClick={() => onViewModeChange(mode.id)}
+              title={mode.title}
+              className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                viewMode === mode.id
+                  ? "bg-white/[0.14] text-white shadow-xs"
+                  : "text-[#8e8e93] hover:text-white"
+              }`}
+            >
+              {mode.label}
+            </button>
+          ))}
         </div>
 
         <div className="h-4 w-px bg-white/[0.08]" />

@@ -97,6 +97,20 @@ export interface DiskAnalysis {
   items: DiskBreakdownItem[];
 }
 
+export interface TreeNodeData {
+  id: string;
+  name: string;
+  path: string;
+  parentPath: string | null;
+  isDir: boolean;
+  extension: string;
+  size: number;
+  childCount: number;
+  modifiedAt: number | null;
+}
+
+export type ViewMode = "list" | "columns" | "sunburst" | "treemap";
+
 export type LocationKind =
   | "home"
   | "desktop"

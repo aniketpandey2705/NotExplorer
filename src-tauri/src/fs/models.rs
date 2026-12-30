@@ -1,8 +1,8 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// Metadata for a single file or directory entry.
 /// Synchronized with `src/types/fs.ts` (`FileEntry`).
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FileEntry {
     pub name: String,
@@ -45,7 +45,7 @@ pub struct SearchResults {
 
 /// Paginated, ranked search response.
 /// Synchronized with `src/types/fs.ts` (`SearchPage`).
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchPage {
     pub query: String,
@@ -62,7 +62,7 @@ pub struct SearchPage {
 
 /// Lightweight autocomplete suggestion for the search bar.
 /// Synchronized with `src/types/fs.ts` (`SearchSuggestion`).
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchSuggestion {
     pub label: String,

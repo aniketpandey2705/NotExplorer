@@ -49,7 +49,8 @@ interface UseDirectoryExplorerResult {
   selectSingle: (path: string) => void;
   selectRange: (targetPath: string) => void;
   toggleSelect: (path: string) => void;
-  selectAll: () => void;
+  selectAll: (paths?: string[]) => void;
+  setSelectedPathsList: (paths: string[]) => void;
   clearSelection: () => void;
   moveSelection: (delta: -1 | 1, extend?: boolean) => void;
   clipboard: ClipboardState | null;
@@ -225,6 +226,9 @@ export function useDirectoryExplorer(): UseDirectoryExplorerResult {
 
         if (status.state === "idle" || status.state === "indexing") {
           timerId = window.setTimeout(() => void poll(), 500);
+        } else if (status.state === "requiresAdmin") {
+          // Keep polling quietly so enabling the helper service updates the UI automatically.
+          timerId = window.setTimeout(() => void poll(), 2000);
         } else if (status.state === "ready") {
           timerId = window.setTimeout(() => void poll(), 5000);
         }
@@ -464,9 +468,17 @@ export function useDirectoryExplorer(): UseDirectoryExplorerResult {
     [anchorPath, sortedEntries, selectSingle],
   );
 
-  const selectAll = useCallback(() => {
-    setSelectedPaths(new Set(sortedEntries.map((e) => e.path)));
-  }, [sortedEntries]);
+  const selectAll = useCallback(
+    (paths?: string[]) => {
+      setSelectedPaths(new Set(paths ?? sortedEntries.map((e) => e.path)));
+    },
+    [sortedEntries],
+  );
+
+  const setSelectedPathsList = useCallback((paths: string[]) => {
+    setSelectedPaths(new Set(paths));
+    setAnchorPath(paths[paths.length - 1] ?? null);
+  }, []);
 
   const clearSelection = useCallback(() => {
     setSelectedPaths(new Set());
@@ -683,6 +695,7 @@ export function useDirectoryExplorer(): UseDirectoryExplorerResult {
     selectRange,
     toggleSelect,
     selectAll,
+    setSelectedPathsList,
     clearSelection,
     moveSelection,
     clipboard,

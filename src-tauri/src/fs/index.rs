@@ -7,7 +7,7 @@ use std::sync::{Arc, RwLock};
 use std::thread;
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::models::{FileEntry, SearchPage, SearchResults, SearchSuggestion};
 use super::query::{extract_extension_lower, MatchRank, ParsedQuery};
@@ -29,7 +29,7 @@ const IO_BUF_BYTES: usize = 1024 * 1024; // 1 MiB buffered snapshot I/O
 
 /// Current lifecycle state of the NTFS MFT + USN Journal search index.
 /// Synchronized with `src/types/fs.ts` (`IndexState`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum IndexStateKind {
     Idle,
@@ -41,7 +41,7 @@ pub enum IndexStateKind {
 
 /// Snapshot of index progress/health returned to the frontend.
 /// Synchronized with `src/types/fs.ts` (`IndexStatus`).
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IndexStatus {
     pub state: IndexStateKind,
@@ -212,6 +212,49 @@ impl NtfsIndex {
             .read()
             .map(|g| g.state == IndexStateKind::Ready && !g.drives.is_empty())
             .unwrap_or(false)
+    }
+
+    /// Count immediate real children of `folder_path` using the in-memory NTFS index.
+    pub fn immediate_child_count(&self, folder_path: &str) -> usize {
+        let normalized = folder_path.trim().replace('/', "\\").trim_end_matches('\\').to_lowercase();
+        let Some(drive_char) = normalized.chars().next() else {
+            return 0;
+        };
+        let drive_letter = drive_char.to_ascii_uppercase();
+
+        let guard = self.inner.read().unwrap_or_else(|e| e.into_inner());
+        let Some(drive) = guard.drives.iter().find(|d| d.letter == drive_letter) else {
+            return 0;
+        };
+
+        let target_name = match normalized.rsplit_once('\\') {
+            Some((_, n)) => n,
+            None => return 0,
+        };
+
+        // Locate matching alive directory FID quickly.
+        let mut target_fid: Option<u128> = None;
+        for (idx, node) in drive.nodes.iter().enumerate() {
+            if !node.alive || !node.is_dir || node.name_lower.as_ref() != target_name {
+                continue;
+            }
+            if let Some(full) = drive.build_full_path(idx) {
+                if full.trim_end_matches('\\').to_lowercase() == normalized {
+                    target_fid = Some(node.fid);
+                    break;
+                }
+            }
+        }
+
+        let Some(fid) = target_fid else {
+            return 0;
+        };
+
+        drive
+            .nodes
+            .iter()
+            .filter(|n| n.alive && n.parent_fid == fid && n.fid != fid)
+            .count()
     }
 
     /// Start background snapshot load / MFT indexing and real-time USN Journal monitoring once.

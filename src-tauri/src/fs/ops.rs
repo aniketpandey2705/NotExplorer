@@ -31,7 +31,22 @@ fn validate_entry_name(raw_name: &str) -> Result<String, FsError> {
     Ok(name.to_string())
 }
 
-/// Open a file or folder using its default Windows application.
+#[cfg(windows)]
+#[link(name = "shell32")]
+extern "system" {
+    fn ShellExecuteW(
+        hwnd: isize,
+        lp_operation: *const u16,
+        lp_file: *const u16,
+        lp_parameters: *const u16,
+        lp_directory: *const u16,
+        n_show_cmd: i32,
+    ) -> isize;
+}
+
+/// Open a file or folder using its default Windows application via `ShellExecuteW`.
+/// Unlike `cmd /C start`, `ShellExecuteW` does NOT invoke a command shell, preventing
+/// command-injection from filenames containing `&`, `|`, `^`, or `%VAR%`.
 pub fn open_path(raw_path: &str) -> Result<(), FsError> {
     let path = Path::new(raw_path);
     if !path.exists() {
@@ -43,18 +58,36 @@ pub fn open_path(raw_path: &str) -> Result<(), FsError> {
 
     #[cfg(windows)]
     {
-        if path.is_dir() {
-            Command::new("explorer.exe")
-                .arg(path)
-                .spawn()
-                .map_err(|err| FsError::from_io(err, raw_path))?;
-        } else {
-            Command::new("cmd")
-                .args(["/C", "start", ""])
-                .arg(path)
-                .creation_flags(CREATE_NO_WINDOW)
-                .spawn()
-                .map_err(|err| FsError::from_io(err, raw_path))?;
+        use std::ffi::OsStr;
+        use std::os::windows::ffi::OsStrExt;
+
+        let op: Vec<u16> = OsStr::new("open")
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+        let file: Vec<u16> = path
+            .as_os_str()
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+
+        // SW_SHOWNORMAL = 1; return value > 32 indicates success per Win32 docs.
+        let res = unsafe {
+            ShellExecuteW(
+                0,
+                op.as_ptr(),
+                file.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                1,
+            )
+        };
+        if res <= 32 {
+            return Err(FsError {
+                kind: super::models::FsErrorKind::IoError,
+                message: format!("Windows could not open path (code {res}): {raw_path}"),
+                path: raw_path.to_string(),
+            });
         }
         Ok(())
     }
@@ -207,6 +240,78 @@ pub fn read_image_preview(raw_path: &str) -> Result<String, FsError> {
     let bytes = fs::read(path).map_err(|err| FsError::from_io(err, raw_path))?;
     let encoded = encode_base64(&bytes);
     Ok(format!("data:{mime};base64,{encoded}"))
+}
+
+/// Read up to `max_bytes` of a UTF-8 text/code file for Quick Look and Inspector preview.
+pub fn read_text_preview(raw_path: &str, max_bytes: usize) -> Result<String, FsError> {
+    use std::io::Read;
+    let path = Path::new(raw_path);
+    let meta = fs::metadata(path).map_err(|err| FsError::from_io(err, raw_path))?;
+    if !meta.is_file() {
+        return Err(FsError::invalid_path(raw_path, "Not a regular file."));
+    }
+
+    let limit = max_bytes.clamp(1024, 128 * 1024);
+    let mut file = fs::File::open(path).map_err(|err| FsError::from_io(err, raw_path))?;
+    let mut buf = vec![0u8; limit];
+    let n = file.read(&mut buf).map_err(|err| FsError::from_io(err, raw_path))?;
+    buf.truncate(n);
+
+    // Reject obvious binary files containing null bytes.
+    if buf.contains(&0) {
+        return Err(FsError::invalid_path(
+            raw_path,
+            "Binary file — text preview unavailable.",
+        ));
+    }
+
+    Ok(String::from_utf8_lossy(&buf).into_owned())
+}
+
+/// Open a file or folder in Visual Studio Code (`code.cmd`), rejecting shell metacharacters.
+pub fn open_in_vscode(raw_path: &str) -> Result<(), FsError> {
+    let path = Path::new(raw_path);
+    if !path.exists() {
+        return Err(FsError::from_io(
+            std::io::Error::new(std::io::ErrorKind::NotFound, "Not found"),
+            raw_path,
+        ));
+    }
+
+    #[cfg(windows)]
+    {
+        // Reject characters that cmd.exe treats as command separators/expansions when running code.cmd.
+        if raw_path
+            .chars()
+            .any(|c| matches!(c, '&' | '|' | '^' | '%' | '!' | '<' | '>' | '"' | '\r' | '\n'))
+        {
+            return Err(FsError::invalid_path(
+                raw_path,
+                "Path contains characters unsafe for VS Code CLI launcher.",
+            ));
+        }
+
+        Command::new("code.cmd")
+            .arg(path)
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .map_err(|err| FsError::from_io(err, raw_path))?;
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        Err(FsError::invalid_path(raw_path, "VS Code launch is only implemented on Windows."))
+    }
+}
+
+/// Safely rename multiple entries in sequence, returning the count succeeded.
+pub fn bulk_rename(pairs: &[(String, String)]) -> Result<usize, FsError> {
+    let mut renamed = 0usize;
+    for (source_path, new_name) in pairs {
+        rename_entry(source_path, new_name)?;
+        renamed += 1;
+    }
+    Ok(renamed)
 }
 
 fn encode_base64(input: &[u8]) -> String {
